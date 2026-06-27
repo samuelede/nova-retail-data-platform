@@ -1,0 +1,11 @@
+# Core processing
+pyspark==3.5.1
+pandas==2.2.2
+pyarrow==16.1.0
+
+# Database
+sqlalchemy==2.0.30
+psycopg2-binary==2.9.9
+
+# Config
+python-dotenv==1.0.1
