@@ -14,10 +14,30 @@ services:
       - "5435:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
+  
+    # --- PostgreSQL Web UI Administration Tool ---
+  pgadmin:
+    image: dpage/pgadmin4:9.16
+    container_name: retail_pgadmin_webserver
+    restart: always
+    depends_on:
+      - postgres
+    environment:
+      PGADMIN_DEFAULT_EMAIL: admin@example.com
+      PGADMIN_DEFAULT_PASSWORD: admin_password
+      PGADMIN_CONFIG_SERVER_MODE: "False"
+      PGADMIN_MASTER_PASSWORD_REQUIRED: "False"
+    ports:
+      - "5050:80"
+    volumes:
+      - pgadmin_data:/var/lib/pgadmin
+      - ./servers.json:/pgadmin4/servers.json
 
   # --- Airflow (optional: alternative to Task Scheduler) ---
   airflow-init:
-    image: apache/airflow:2.9.1
+    build:
+      context: .
+      dockerfile: Dockerfile
     depends_on:
       - postgres
     environment:
@@ -25,6 +45,7 @@ services:
       AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://retail_user:retail_password@postgres:5432/retail_db
     volumes:
       - ./airflow/dags:/opt/airflow/dags
+      - ./airflow/logs:/opt/airflow/logs  # <-- ADDED
       - ./:/opt/project
     # init the metadata DB and create the admin user
     command: >
@@ -34,7 +55,9 @@ services:
       --email admin@example.com || true"
 
   airflow-webserver:
-    image: apache/airflow:2.9.1
+    build:
+      context: .
+      dockerfile: Dockerfile
     container_name: retail_airflow_webserver
     restart: always
     depends_on:
@@ -42,15 +65,19 @@ services:
     environment:
       AIRFLOW__CORE__EXECUTOR: LocalExecutor
       AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://retail_user:retail_password@postgres:5432/retail_db
+      JAVA_HOME: "/usr/lib/jvm/java-17-openjdk-amd64"
     ports:
       - "8080:8080"
     volumes:
       - ./airflow/dags:/opt/airflow/dags
+      - ./airflow/logs:/opt/airflow/logs
       - ./:/opt/project
-    command: airflow webserver
+    command: webserver
 
   airflow-scheduler:
-    image: apache/airflow:2.9.1
+    build:
+      context: .
+      dockerfile: Dockerfile
     container_name: retail_airflow_scheduler
     restart: always
     depends_on:
@@ -58,10 +85,13 @@ services:
     environment:
       AIRFLOW__CORE__EXECUTOR: LocalExecutor
       AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://retail_user:retail_password@postgres:5432/retail_db
+      JAVA_HOME: "/usr/lib/jvm/java-17-openjdk-amd64"
     volumes:
       - ./airflow/dags:/opt/airflow/dags
+      - ./airflow/logs:/opt/airflow/logs
       - ./:/opt/project
-    command: airflow scheduler
+    command: scheduler
 
 volumes:
   postgres_data:
+  pgadmin_data: 
